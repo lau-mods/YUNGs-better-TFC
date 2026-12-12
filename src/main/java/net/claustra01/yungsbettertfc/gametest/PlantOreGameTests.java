@@ -17,7 +17,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -28,20 +27,19 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 @GameTestHolder(YungsBetterTfc.MOD_ID)
 @PrefixGameTestTemplate(false)
-public final class PlantOreAndEquipmentGameTests {
+public final class PlantOreGameTests {
     private static final String BATCH = "bootstrap";
     private static final ConversionContext RHYOLITE =
             new ConversionContext(DimensionKind.OVERWORLD, "rhyolite", "mollisol", WoodHint.OAK, false);
     private static final ConversionContext UNKNOWN_ROCK =
             new ConversionContext(DimensionKind.OVERWORLD, "missing_rock", "mollisol", WoodHint.OAK, false);
 
-    private PlantOreAndEquipmentGameTests() {}
+    private PlantOreGameTests() {}
 
     @GameTest(template = "empty", batch = BATCH)
     public static void aquaticPlantsAndCactus(GameTestHelper helper) {
@@ -214,98 +212,6 @@ public final class PlantOreAndEquipmentGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", batch = BATCH)
-    public static void displayEntityEquipmentAndEndExclusion(GameTestHelper helper) {
-        List<String> inputs = List.of(
-                "iron_sword", "iron_axe", "iron_pickaxe", "iron_shovel", "iron_hoe",
-                "iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots", "shield",
-                "bow", "crossbow", "trident", "mace");
-        List<String> expected = List.of(
-                "metal/sword/wrought_iron", "metal/axe/wrought_iron", "metal/pickaxe/wrought_iron",
-                "metal/shovel/wrought_iron", "metal/hoe/wrought_iron", "metal/helmet/wrought_iron",
-                "metal/chestplate/wrought_iron", "metal/greaves/wrought_iron", "metal/boots/wrought_iron",
-                "metal/shield/wrought_iron", "metal/javelin/wrought_iron", "metal/javelin/wrought_iron",
-                "metal/javelin/wrought_iron", "metal/mace/wrought_iron");
-
-        CompoundTag itemFrame = entity("minecraft:item_frame");
-        itemFrame.put("Item", stack(inputs.getFirst()));
-        CompoundTag glowItemFrame = entity("minecraft:glow_item_frame");
-        glowItemFrame.put("Item", stack(inputs.get(1)));
-        List<StructureTemplate.StructureEntityInfo> source = new ArrayList<>();
-        source.add(entityInfo(0, itemFrame));
-        source.add(entityInfo(1, glowItemFrame));
-        List<Integer> slots = new ArrayList<>();
-        for (int index = 2; index < inputs.size(); index++) {
-            CompoundTag armorStand = entity("minecraft:armor_stand");
-            ListTag armorItems = new ListTag();
-            ListTag handItems = new ListTag();
-            for (int slot = 0; slot < 4; slot++) {
-                armorItems.add(new CompoundTag());
-            }
-            for (int slot = 0; slot < 2; slot++) {
-                handItems.add(new CompoundTag());
-            }
-            int slot = switch (inputs.get(index)) {
-                case "iron_boots" -> 0;
-                case "iron_leggings" -> 1;
-                case "iron_chestplate" -> 2;
-                case "iron_helmet" -> 3;
-                default -> -1;
-            };
-            if (slot >= 0) {
-                armorItems.set(slot, stack(inputs.get(index)));
-            } else {
-                handItems.set(0, stack(inputs.get(index)));
-            }
-            slots.add(slot);
-            armorStand.put("ArmorItems", armorItems);
-            armorStand.put("HandItems", handItems);
-            source.add(entityInfo(index, armorStand));
-        }
-        List<StructureTemplate.StructureEntityInfo> converted = processEntities(helper.getLevel(), source);
-        List<CompoundTag> stacks = new ArrayList<>();
-        stacks.add(converted.get(0).nbt.getCompound("Item"));
-        stacks.add(converted.get(1).nbt.getCompound("Item"));
-        for (int index = 2; index < inputs.size(); index++) {
-            int slot = slots.get(index - 2);
-            stacks.add(converted.get(index).nbt.getList(
-                    slot >= 0 ? "ArmorItems" : "HandItems", CompoundTag.TAG_COMPOUND)
-                    .getCompound(slot >= 0 ? slot : 0));
-        }
-        for (int index = 0; index < expected.size(); index++) {
-            CompoundTag stack = stacks.get(index);
-            helper.assertTrue(stack.getString("id").equals("tfc:" + expected.get(index)),
-                    inputs.get(index) + " must map to " + expected.get(index));
-            for (String incompatible : List.of("components", "tag", "Damage", "damage")) {
-                helper.assertTrue(!stack.contains(incompatible), incompatible + " must be removed after replacement");
-            }
-        }
-
-        CompoundTag painting = entity("minecraft:painting");
-        painting.put("Item", stack("iron_sword"));
-        StructureTemplate.StructureEntityInfo unchangedPainting = processEntities(
-                helper.getLevel(), List.of(entityInfo(3, painting))).getFirst();
-        helper.assertTrue(unchangedPainting.nbt.equals(painting), "Untargeted entities must remain unchanged");
-
-        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
-        StructureTemplate.StructureEntityInfo netherResult = processEntities(
-                nether, List.of(entityInfo(4, itemFrame))).getFirst();
-        helper.assertTrue(netherResult.nbt.getCompound("Item").getString("id")
-                        .equals("tfc:metal/sword/wrought_iron"),
-                "Display equipment must also convert in the Nether");
-
-        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
-        List<StructureTemplate.StructureEntityInfo> endResult = processEntities(end, source);
-        helper.assertTrue(endResult.get(0).nbt.equals(itemFrame), "Item frames must remain unchanged in the End");
-        helper.assertTrue(endResult.get(1).nbt.equals(glowItemFrame),
-                "Glow item frames must remain unchanged in the End");
-        for (int index = 2; index < source.size(); index++) {
-            helper.assertTrue(endResult.get(index).nbt.equals(source.get(index).nbt),
-                    "Armor stands must remain unchanged in the End");
-        }
-        helper.succeed();
-    }
-
     private static List<StructureTemplate.StructureBlockInfo> process(
             ServerLevel level,
             BlockPos origin,
@@ -314,37 +220,9 @@ public final class PlantOreAndEquipmentGameTests {
                 new StructurePlaceSettings().addProcessor(TfcBlockReplacementProcessor.INSTANCE), blocks, null);
     }
 
-    private static List<StructureTemplate.StructureEntityInfo> processEntities(
-            ServerLevel level,
-            List<StructureTemplate.StructureEntityInfo> entities) {
-        return StructureTemplate.processEntityInfos(null, level, BlockPos.ZERO,
-                new StructurePlaceSettings().addProcessor(TfcBlockReplacementProcessor.INSTANCE), entities);
-    }
-
     private static StructureTemplate.StructureBlockInfo info(
             int x, int y, int z, BlockState state, CompoundTag nbt) {
         return new StructureTemplate.StructureBlockInfo(new BlockPos(x, y, z), state, nbt);
-    }
-
-    private static StructureTemplate.StructureEntityInfo entityInfo(int x, CompoundTag nbt) {
-        return new StructureTemplate.StructureEntityInfo(new Vec3(x, 0, 0), new BlockPos(x, 0, 0), nbt);
-    }
-
-    private static CompoundTag entity(String id) {
-        CompoundTag entity = new CompoundTag();
-        entity.putString("id", id);
-        return entity;
-    }
-
-    private static CompoundTag stack(String item) {
-        CompoundTag stack = new CompoundTag();
-        stack.putString("id", "minecraft:" + item);
-        stack.putInt("count", 1);
-        stack.put("components", new CompoundTag());
-        stack.put("tag", new CompoundTag());
-        stack.putInt("Damage", 4);
-        stack.putInt("damage", 4);
-        return stack;
     }
 
     private static BlockState vanilla(String path) {

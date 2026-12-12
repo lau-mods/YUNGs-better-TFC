@@ -13,12 +13,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.claustra01.yungsbettertfc.world.conversion.BlockConversions;
 import net.claustra01.yungsbettertfc.world.conversion.ConversionContext;
 import net.claustra01.yungsbettertfc.world.conversion.DimensionKind;
-import net.claustra01.yungsbettertfc.world.conversion.EquipmentConversions;
 import net.claustra01.yungsbettertfc.world.conversion.FinalStateRewriter;
 import net.claustra01.yungsbettertfc.world.conversion.WoodHint;
 import net.minecraft.core.BlockPos;
 import net.dries007.tfc.common.blocks.devices.FirepitBlock;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -93,23 +91,5 @@ public final class TfcBlockReplacementProcessor extends StructureProcessor {
                     info.pos(), converted, clearNbt ? null : FinalStateRewriter.rewrite(info.nbt(), context.rock())));
         }
         return result;
-    }
-
-    @Override
-    public StructureTemplate.StructureEntityInfo processEntity(
-            LevelReader level,
-            BlockPos pos,
-            StructureTemplate.StructureEntityInfo rawEntityInfo,
-            StructureTemplate.StructureEntityInfo processedEntityInfo,
-            StructurePlaceSettings settings,
-            StructureTemplate template) {
-        if (DimensionKind.resolve(level) == DimensionKind.NONE) {
-            return processedEntityInfo;
-        }
-        var rewritten = EquipmentConversions.rewriteEntity(processedEntityInfo.nbt);
-        return rewritten == processedEntityInfo.nbt
-                ? processedEntityInfo
-                : new StructureTemplate.StructureEntityInfo(
-                        processedEntityInfo.pos, processedEntityInfo.blockPos, rewritten);
     }
 }

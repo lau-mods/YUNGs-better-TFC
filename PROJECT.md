@@ -15,7 +15,7 @@ Java: 21
 
 Minecraft 1.21.1 / NeoForge 向けの既存MOD「TFC x YUNG's Better Series」`v0.4.3` を、MOD ID `yungsbettertfc` を維持したまま `v1.0.0` に改修する。
 
-YUNG's Better Series の構造物をTerraFirmaCraft（TFC）の地形に生成し、構造物由来のバニラ建材・設備・装備・戦利品をTFCに適合させる。旧版のBeneath連携を完全に削除し、TFC Overdimsを必須依存とする。Overworldでは旧版の既存動作を原則維持する。NetherではTFC Basalt、TFC OxisolおよびOverdimsのCrimson/Warped木材を用いる。Endには本MODのブロック・エンティティ変換を適用しない。
+YUNG's Better Series の構造物をTerraFirmaCraft（TFC）の地形に生成し、構造物由来のバニラ建材・設備・装備・戦利品をTFCに適合させる。旧版のBeneath連携を完全に削除し、TFC Overdimsを必須依存とする。Overworldでは旧版の既存動作を原則維持する。NetherではTFC Basalt、TFC OxisolおよびOverdimsのCrimson/Warped木材を用いる。Endには本MODのブロック変換を適用しない。
 
 本書は実装仕様の正本である。実装者は過去の会話を参照できないため、本書の要件・例外・変換表・完成条件だけで仕様を判断すること。旧版の挙動を調べる際は、文書の記述だけでなく、指定した公開タグのJavaコードとJSONを直接照合する。
 
@@ -66,7 +66,7 @@ Expected Result:
 
 #### Description
 
-Overworldは周辺のTFC岩石・土壌に対応した変換を実施する。Netherは構造物中のOverworld由来岩石にBasalt、土壌にOxisolを使用する。Nether固有ブロックは個別例外表に従う。Endでは本MODのブロック、Block Entity、額縁・防具立ての装備変換を一切実施しない。`WorldGenLevel`からディメンションを正しく解決し、取得失敗時にEndなどへ誤ってFULL変換を適用しない。
+Overworldは周辺のTFC岩石・土壌に対応した変換を実施する。Netherは構造物中のOverworld由来岩石にBasalt、土壌にOxisolを使用する。Nether固有ブロックは個別例外表に従う。Endでは本MODのブロックとBlock Entityを変換しない。`WorldGenLevel`からディメンションを正しく解決し、取得失敗時にEndなどへ誤ってFULL変換を適用しない。
 
 #### Acceptance Criteria
 
@@ -101,7 +101,7 @@ Action:
 End Cityを生成し、本MODによる変換前後の状態を調べる。
 
 Expected Result:
-本MODはブロック、Block Entity、エンティティ装備を変化させない。`minecraft:end_city/*` に本MODのプロセッサを注入しない。ただしOverdimsが独立して適用するEnd戦利品修飾は妨げない。
+本MODのプロセッサはブロックとBlock Entityを変化させない。`minecraft:end_city/*` に本MODのプロセッサを注入しない。ただしOverdimsが独立して適用するEnd戦利品修飾は妨げない。
 
 ### F-003: Overworldの岩石・砂岩・土壌変換
 
@@ -304,7 +304,7 @@ Wrought Iron、Gold、Copperの旧版対応表に従って変換される。Copp
 
 #### Description
 
-植物については旧版の実装に存在する変換だけを継承する。Overworldの通常鉱石とDeepslate鉱石は旧版のTFC鉱石マップを継承する一方、Nether Gold OreとNether Quartz Oreは変換対象から除外する。額縁・発光額縁・防具立ての旧版装備変換はOverworld/Netherの対象テンプレートで維持し、Endには適用しない。
+植物については旧版の実装に存在する変換だけを継承する。Overworldの通常鉱石とDeepslate鉱石は旧版のTFC鉱石マップを継承する一方、Nether Gold OreとNether Quartz Oreは変換対象から除外する。Better Fortressesの額縁とBetter Strongholdsの額縁・防具立ては、通常生成時にYUNG側の設定からTFC装備を抽選する。
 
 #### Acceptance Criteria
 
@@ -352,16 +352,16 @@ Action:
 Expected Result:
 これらが本MODによって変換されない。Beneath鉱石へ置換する経路が残らない。
 
-##### AC-F007-005: 額縁・防具立ての装備を置換する
+##### AC-F007-005: YUNGの設定から額縁・防具立ての装備を抽選する
 
 Preconditions:
-OverworldまたはNetherの対象テンプレートに `item_frame`、`glow_item_frame`、`armor_stand` があり、Vanilla装備を保持している。
+Better FortressesまたはBetter Strongholdsを導入し、対象のYUNG設定が初期値の状態にある。
 
 Action:
-構造物を配置し、エンティティが保持するアイテムを確認する。
+サーバーを起動し、同梱テンプレートの額縁・防具立てをYUNG側のプロセッサで処理する。
 
 Expected Result:
-旧版のWrought Iron系の武器・工具・防具への置換を継承する。置換時に不適合な元アイテム用コンポーネントを除去する。Endでは置換を行わない。
+額縁の武器候補と防具立ての防具候補がWrought Iron装備（弓はJavelin、レギンスはGreaves）になる。置換先が同じ候補の確率は合算され、対象外の候補は維持される。
 
 ### F-008: YUNG構造物生成とプロセッサ適用
 
@@ -679,7 +679,7 @@ Crimson/Warped Fungus、Nylium、Roots、Vinesなど、木材ではないNether�
 
 ### 展示エンティティ
 
-対象テンプレート内のVanilla `item_frame`、`glow_item_frame`の`Item`、`armor_stand`の`ArmorItems`・`HandItems`について、旧版と同様にWrought Iron相当へ置換する。工具、武器、Armor、Shield、Bow/Crossbow/TridentのJavelin代替等の分類を維持する。変換後の装備に不適合な`components`、`tag`、`Damage`、`damage`を除去する。対象外エンティティとEndでは行わない。
+サーバーのワールド読み込み前に、導入済みのBetter Fortressesの `itemframes.json` とBetter Strongholdsの `itemframes.json`・`armorstands.json` にある抽選候補を更新する。対応表にあるVanilla装備は登録済みのTFC Wrought Iron装備に置き換え、同じ置換先の確率を合算し、その他の候補は維持する。Strongholdsのヘルメット抽選では、テンプレートの目印のヘルメットが残る空気の抽選結果もWrought Ironにする。装備はYUNG側の通常生成で選ばれる。固定表示、テンプレートの直接配置、発光額縁、防具立ての手持ちは対象外とする。
 
 ### 構造物とバイオームタグ
 
@@ -727,7 +727,7 @@ Crimson/Warped Fungus、Nylium、Roots、Vinesなど、木材ではないNether�
 - MOD IDは`yungsbettertfc`、配布バージョンは`1.0.0`。Minecraftは1.21.1のみ。既存のNeoForge/Java 21プロジェクトを引き継ぐ。旧版タグ`v0.4.3`から改修し、不要な全面新規実装を行わない。
 - 本書と旧版`AGENTS.md`等の説明が矛盾する場合、本書が優先する。旧版の実際の挙動を確認する場合はコードとリソースを根拠とし、コメントや文書だけで「実装済み」と判断しない。
 - Beneath専用実装・依存・プロセッサ対象・出力IDを残さない。NetherのCrimson/Warped木材はTFC Overdimsの実在する登録ブロックを使う。
-- Endについては本MODによるブロック・Block Entity・エンティティ装備の変換を全面停止する。ただしOverdims自身の独立したワールド機能や戦利品処理は変更しない。
+- Endについては本MODのプロセッサによるブロック・Block Entityの変換を停止する。ただしOverdims自身の独立したワールド機能や戦利品処理は変更しない。
 - Blackstoneを変換しない。Overdimsの崩落対象タグにBlackstoneが含まれることは既知であり、本MODでは崩落挙動を独自修正しない。
 - Cauldron4種類、Barrel、Lantern2種類、Campfire2種類、Stonecutter、Anvil系、Smithing Table、Rail、Bed、Spawnerを変換しない。Stonecutterの変換可否はv1.0の開発対象外であり、将来の検討事項とする。
 - Furnace/Blast Furnace/SmokerからFirepitへの変換では元のインベントリやBlock Entity NBTを破棄する。Smokerの変換はv1.0の新規処理である。

@@ -14,7 +14,6 @@ import java.util.Map;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.phys.Vec3;
 
 import net.claustra01.yungsbettertfc.YungsBetterTfc;
 import net.claustra01.yungsbettertfc.access.ConvertedStructurePiece;
@@ -197,16 +196,6 @@ public final class StructureIntegrationGameTests {
         List<StructureTemplate.StructureBlockInfo> endConverted = TfcBlockReplacementProcessor.INSTANCE
                 .finalizeProcessing(end, origin, origin, result, result, settings);
         helper.assertTrue(endConverted.equals(result), "The End must preserve blocks and Block Entity NBT");
-        CompoundTag equipment = new CompoundTag();
-        equipment.putString("id", "minecraft:armor_stand");
-        CompoundTag sword = new CompoundTag();
-        sword.putString("id", "minecraft:iron_sword");
-        equipment.put("HandItems", new net.minecraft.nbt.ListTag());
-        equipment.getList("HandItems", CompoundTag.TAG_COMPOUND).add(sword);
-        var entity = new StructureTemplate.StructureEntityInfo(Vec3.ZERO, BlockPos.ZERO, equipment);
-        helper.assertTrue(TfcBlockReplacementProcessor.INSTANCE.processEntity(
-                end, origin, entity, entity, settings, ship) == entity,
-                "The End must preserve armor-stand equipment");
         helper.succeed();
     }
 
